@@ -24,6 +24,7 @@ import time
 import shutil
 import platform
 import webbrowser
+import secrets
 from pathlib import Path
 
 # ─── ANSI Styling (Cross-Platform compatibility) ─────────────────────────────
@@ -31,7 +32,7 @@ if platform.system() == "Windows":
     os.system("color")  # Enable ANSI color sequences on newer Windows terminals
 
 class Colors:
-    CYAN = "\03.3[96m" if sys.stdout.isatty() else ""
+    CYAN = "\033[96m" if sys.stdout.isatty() else ""
     GREEN = "\033[92m" if sys.stdout.isatty() else ""
     YELLOW = "\033[93m" if sys.stdout.isatty() else ""
     RED = "\033[91m" if sys.stdout.isatty() else ""
@@ -89,13 +90,59 @@ def prompt_yes_no(question: str, default: str = "y") -> bool:
             print(f"\n{Colors.YELLOW}[!] Operation cancelled by user. Exiting.{Colors.RESET}")
             sys.exit(0)
 
-def ensure_env_file(root_dir: Path):
+def ensure_secure_env_files(root_dir: Path):
+    """Ensure .env exists in both root and backend/ with secure auto-generated keys."""
     env_file = root_dir / ".env"
+    backend_env_file = root_dir / "backend" / ".env"
     env_example = root_dir / ".env.example"
+
+    # If .env doesn't exist anywhere, copy from example
     if not env_file.exists() and env_example.exists():
-        print(f"\n{Colors.YELLOW}[INFO] '.env' configuration file not found. Creating from '.env.example'...{Colors.RESET}")
         shutil.copy(env_example, env_file)
-        print(f"{Colors.GREEN}[✓] '.env' created successfully. (Enabling local fallback mode){Colors.RESET}")
+
+    # If .env contains placeholder keys, auto-generate secure hex keys
+    if env_file.exists():
+        content = env_file.read_text(encoding="utf-8")
+        if "REPLACE_WITH_" in content or "change-me" in content:
+            print(f"\n{Colors.YELLOW}[INFO] Auto-generating cryptographically secure secret keys in '.env'...{Colors.RESET}")
+            content = content.replace("REPLACE_WITH_GENERATED_64_CHAR_HEX_SECRET", secrets.token_hex(32))
+            content = content.replace("REPLACE_WITH_DIFFERENT_GENERATED_64_CHAR_HEX", secrets.token_hex(32))
+            content = content.replace("REPLACE_WITH_GENERATED_48_CHAR_HEX_TOKEN", secrets.token_hex(24))
+            content = content.replace("REPLACE_WITH_YOUR_STRONG_DB_PASSWORD", "aegis_secure_password_2026")
+            content = content.replace("REPLACE_DB_PASSWORD", "aegis_secure_password_2026")
+            content = content.replace("REPLACE_WITH_YOUR_REDIS_PASSWORD", "aegis_redis_password_2026")
+            content = content.replace("REPLACE_WITH_YOUR_MINIO_ACCESS_KEY", "aegis_minio_admin")
+            content = content.replace("REPLACE_WITH_YOUR_MINIO_SECRET_KEY", "aegis_minio_secret_2026")
+            env_file.write_text(content, encoding="utf-8")
+            print(f"{Colors.GREEN}[✓] Cryptographic keys generated and saved to '.env'.{Colors.RESET}")
+
+    # Ensure backend directory also has exact copy of .env so uvicorn loads it properly
+    if env_file.exists():
+        shutil.copy(env_file, backend_env_file)
+
+def kill_existing_processes_on_ports(ports=(8000, 3000)):
+    """Clean up old zombie processes sitting on port 8000 or 3000 before launching."""
+    for port in ports:
+        try:
+            if platform.system() == "Windows":
+                cmd = f"for /f \"tokens=5\" %a in ('netstat -aon ^| find \":{port}\" ^| find \"LISTENING\"') do taskkill /f /pid %a >nul 2>&1"
+                os.system(cmd)
+            else:
+                subprocess.run(
+                    ["lsof", "-t", f"-i:{port}"],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False
+                )
+                out = subprocess.check_output(["lsof", "-t", f"-i:{port}"], stderr=subprocess.DEVNULL).decode().strip()
+                if out:
+                    for pid in out.splitlines():
+                        try:
+                            os.kill(int(pid), 9)
+                        except OSError:
+                            pass
+        except Exception:
+            pass
 
 def setup_dependencies(root_dir: Path):
     print(f"\n{Colors.BOLD}{Colors.CYAN}═══ STEP 1: INSTALLING & VERIFYING ALL DEPENDENCIES ═══{Colors.RESET}")
@@ -155,9 +202,23 @@ def launch_platform(root_dir: Path, venv_python: Path):
     backend_dir = root_dir / "backend"
     frontend_dir = root_dir / "frontend"
     
+    # Free up ports 8000 and 3000 if they are occupied by zombie processes
+    print(f"{Colors.YELLOW}[•] Checking and freeing ports 8000 and 3000...{Colors.RESET}")
+    kill_existing_processes_on_ports((8000, 3000))
+    time.sleep(1)
+
     # Set local development flag so SQLite/InMemory mode works without Docker
     env = os.environ.copy()
     env["AEGIS_MACOS_LOCAL"] = "1"
+    
+    # Load .env values into process environment as explicit backup
+    env_file = root_dir / ".env"
+    if env_file.exists():
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                env.setdefault(k.strip(), v.strip().strip('"').strip("'"))
     
     print(f"{Colors.BOLD}[•] Starting FastAPI Backend Server (Port 8000)...{Colors.RESET}")
     backend_proc = subprocess.Popen(
@@ -225,7 +286,7 @@ def main():
     print_dossier()
     
     root_dir = Path(__file__).parent.resolve()
-    ensure_env_file(root_dir)
+    ensure_secure_env_files(root_dir)
     
     # Check if we should install libraries
     install_libs = prompt_yes_no("Would you like to download and install all required libraries now across Python & Node.js?", default="y")
