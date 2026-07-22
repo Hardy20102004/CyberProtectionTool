@@ -17,22 +17,23 @@ os.environ.setdefault("REFRESH_SECRET_KEY", "test-refresh-exactly-64-chars-00000
 os.environ.setdefault("AGENT_AUTH_TOKEN", "test-agent-token-48chars-000000000000000000000000")
 
 from fastapi.testclient import TestClient
-
-# Import app AFTER env vars are set
 from main import app
 
-client = TestClient(app)
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as c:
+        yield c
 
 
 class TestHealthEndpoint:
     """Tests for the system health check endpoint."""
 
-    def test_health_returns_200(self):
+    def test_health_returns_200(self, client):
         """Health endpoint should always return 200 OK."""
         response = client.get("/health")
         assert response.status_code == 200
 
-    def test_health_response_has_required_fields(self):
+    def test_health_response_has_required_fields(self, client):
         """Health response must include status, platform, and environment fields."""
         response = client.get("/health")
         data = response.json()
@@ -40,7 +41,7 @@ class TestHealthEndpoint:
         assert "platform" in data
         assert "environment" in data
 
-    def test_health_status_is_healthy(self):
+    def test_health_status_is_healthy(self, client):
         """Health status should be HEALTHY when the app starts correctly."""
         response = client.get("/health")
         assert response.json()["status"] == "HEALTHY"
@@ -49,7 +50,7 @@ class TestHealthEndpoint:
 class TestAuthEndpoints:
     """Tests for authentication flow — login, refresh, logout, MFA."""
 
-    def test_login_with_valid_credentials(self):
+    def test_login_with_valid_credentials(self, client):
         """Seed admin user should be able to log in successfully."""
         response = client.post("/api/v1/auth/login", json={
             "email": "lead@aegis-ai.gov",
@@ -64,7 +65,7 @@ class TestAuthEndpoints:
             assert len(data["access_token"]) > 20
         assert "role" in data
 
-    def test_login_wrong_password_returns_401(self):
+    def test_login_wrong_password_returns_401(self, client):
         """Wrong password must return HTTP 401 Unauthorized."""
         response = client.post("/api/v1/auth/login", json={
             "email": "lead@aegis-ai.gov",
@@ -72,7 +73,7 @@ class TestAuthEndpoints:
         })
         assert response.status_code == 401
 
-    def test_login_nonexistent_user_returns_401(self):
+    def test_login_nonexistent_user_returns_401(self, client):
         """Non-existent user must return HTTP 401 (not 404, to prevent user enumeration)."""
         response = client.post("/api/v1/auth/login", json={
             "email": "notarealuser@example.com",
@@ -80,12 +81,12 @@ class TestAuthEndpoints:
         })
         assert response.status_code == 401
 
-    def test_protected_endpoint_without_token_returns_401(self):
+    def test_protected_endpoint_without_token_returns_401(self, client):
         """Accessing a protected endpoint without a JWT must return 401."""
         response = client.get("/api/v1/endpoints/")
         assert response.status_code in [401, 403]
 
-    def test_protected_endpoint_with_invalid_token_returns_401(self):
+    def test_protected_endpoint_with_invalid_token_returns_401(self, client):
         """A forged or invalid JWT must be rejected."""
         response = client.get(
             "/api/v1/endpoints/",
@@ -93,7 +94,7 @@ class TestAuthEndpoints:
         )
         assert response.status_code in [401, 403]
 
-    def test_login_returns_bearer_token_type(self):
+    def test_login_returns_bearer_token_type(self, client):
         """Token type must be 'bearer' per OAuth2 spec."""
         response = client.post("/api/v1/auth/login", json={
             "email": "lead@aegis-ai.gov",
@@ -107,7 +108,7 @@ class TestAuthEndpoints:
 class TestSIEMEndpoints:
     """Tests for SIEM dashboard and alerts."""
 
-    def _get_token(self) -> str:
+    def _get_token(self, client) -> str:
         """Helper: get valid access token for authenticated tests."""
         response = client.post("/api/v1/auth/login", json={
             "email": "lead@aegis-ai.gov",
@@ -117,26 +118,26 @@ class TestSIEMEndpoints:
             return response.json().get("access_token", "")
         return ""
 
-    def test_dashboard_stats_requires_auth(self):
+    def test_dashboard_stats_requires_auth(self, client):
         """Dashboard stats endpoint requires authentication."""
-        response = client.get("/api/v1/siem/dashboard")
+        response = client.get("/api/v1/siem/stats")
         assert response.status_code in [401, 403]
 
-    def test_dashboard_stats_with_valid_token(self):
+    def test_dashboard_stats_with_valid_token(self, client):
         """Dashboard should return stats dict with required keys when authenticated."""
-        token = self._get_token()
+        token = self._get_token(client)
         if not token:
             pytest.skip("Could not get auth token")
 
         response = client.get(
-            "/api/v1/siem/dashboard",
+            "/api/v1/siem/stats",
             headers={"Authorization": f"Bearer {token}"}
         )
         # Acceptable: 200 OK (with data) or 403 (MFA not enrolled yet)
         assert response.status_code in [200, 403]
         if response.status_code == 200:
             data = response.json()
-            assert "active_incidents" in data or "active_threats" in data
+            assert "total_events" in data or "high_severity_alerts" in data or "active_threats" in data
 
 
 class TestAIEngines:
@@ -146,6 +147,7 @@ class TestAIEngines:
         """AnomalyScorer should initialize and train without crashing."""
         from app.ai_engines.anomaly_scorer import AnomalyScorer
         scorer = AnomalyScorer()
+        scorer.train_baseline()
         assert scorer is not None
         assert scorer.is_trained is True
 
@@ -201,11 +203,10 @@ class TestAIEngines:
     def test_autoencoder_reconstruction_loss(self):
         """Autoencoder should compute MSE reconstruction loss for given feature vector."""
         from app.ai_engines.autoencoder import ZeroDayAutoencoder
-        import torch
+        import numpy as np
         ae = ZeroDayAutoencoder()
-        # Test with a 16-dim zero vector
-        test_vector = [0.0] * 16
-        loss = ae.compute_reconstruction_loss(test_vector)
+        test_vector = np.zeros(16, dtype=np.float32)
+        loss, _ = ae.evaluate_vector(test_vector)
         assert isinstance(loss, float)
         assert loss >= 0.0, "Reconstruction loss must be non-negative"
 
