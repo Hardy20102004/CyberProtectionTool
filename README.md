@@ -54,28 +54,46 @@
 
 ## 3. Quickstart Deployment Guide
 
-### Option A: Complete Docker Compose Production Stack (Recommended)
-AEGIS AI includes a unified multi-container Docker deployment featuring **Nginx Edge Gateway**, **FastAPI Backend**, **React SOC Frontend**, **TimescaleDB**, **Redis Cluster**, and **MinIO**.
+### ⭐ Option A: Master Interactive Launcher (`run_aegis.py`) — Recommended for All OS (macOS, Linux, Windows)
+We provide a single, universal Python master script (`run_aegis.py`) that presents the **Problem Statement**, **Developer Credits**, prompts to **download & install all required libraries** (Python virtual environment + Node.js/npm packages), and **launches both Backend and Frontend automatically**.
 
 ```bash
 # 1. Clone or navigate to repository root
 cd CyberProtectionTool
 
-# 2. Build and launch all enterprise services
+# 2. Run the prime interactive launcher
+python3 run_aegis.py
+
+# Or run non-interactively (automatic install and start):
+python3 run_aegis.py --auto
+```
+
+When started, `run_aegis.py` will:
+1. Display the full **Problem Statement** and **Lead Developer credits** (`Hardy20102004`).
+2. Ask for confirmation to automatically verify and install dependencies across `backend/requirements.txt` and `frontend/package.json`.
+3. Launch FastAPI on `http://127.0.0.1:8000` and React Vite on `http://127.0.0.1:3000` concurrently with cross-platform terminal monitoring and clean shutdown (`Ctrl+C`).
+
+---
+
+### Option B: Complete Docker Compose Production Stack
+AEGIS AI includes a unified multi-container Docker deployment featuring **Nginx Edge Gateway**, **FastAPI Backend**, **React SOC Frontend**, **TimescaleDB**, **Redis Cluster**, and **MinIO**.
+
+```bash
+# 1. Build and launch all enterprise services via Docker
 docker compose up --build -d
 
-# 3. Verify service health across all containers
+# 2. Verify service health across all containers
 docker compose ps
 ```
 
-Once running, access the services:
+Once running via Docker, access the services:
 - **SOC Command Center UI:** `http://localhost:3000` (or `http://localhost:80` via Nginx)
 - **FastAPI OpenAPI Swagger Documentation:** `http://localhost:8000/api/v1/openapi.json`
 - **MinIO Forensics Bucket Console:** `http://localhost:9001` (`minioadmin` / `minioadmin`)
 
 ---
 
-### Option B: Local Standalone Development Setup
+### Option C: Local Standalone Manual Setup
 
 #### 1. Backend & AI Engines Setup
 ```bash
