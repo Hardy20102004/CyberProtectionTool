@@ -6,11 +6,14 @@ class WebSocketService {
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 5;
 
-  public connect(url: string = 'ws://localhost:8000/websockets/live') {
+  public connect(url?: string) {
     if (this.socket?.readyState === WebSocket.OPEN) return;
 
+    const host = typeof window !== 'undefined' && window.location.hostname ? window.location.hostname : '127.0.0.1';
+    const targetUrl = url || `ws://${host}:8000/websockets/live`;
+
     try {
-      this.socket = new WebSocket(url);
+      this.socket = new WebSocket(targetUrl);
 
       this.socket.onopen = () => {
         console.log('[AEGIS WS] Connected to Real-time SOC Alert Feed.');

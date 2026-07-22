@@ -106,6 +106,7 @@ app.include_router(auth_router, prefix=settings.API_V1_STR)
 app.include_router(endpoints_router, prefix=settings.API_V1_STR)
 app.include_router(siem_router, prefix=settings.API_V1_STR)
 app.include_router(websockets_router, prefix=settings.API_V1_STR)
+app.include_router(websockets_router)  # Root level registration for direct /websockets/live connection
 app.include_router(soar_router, prefix=settings.API_V1_STR)
 app.include_router(incidents_router, prefix=settings.API_V1_STR)
 app.include_router(forensics_router, prefix=settings.API_V1_STR)
