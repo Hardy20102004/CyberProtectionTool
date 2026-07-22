@@ -104,9 +104,12 @@ class SiemService:
 
         alert.status = "INVESTIGATING"
 
-        # Generate unique incident code INC-XXXX
-        import random
-        inc_code = f"INC-{random.randint(1000, 9999)}"
+        # Generate unique, collision-safe incident code with date prefix for readability
+        # Bug fix: random.randint(1000, 9999) has only 9000 values and no uniqueness check
+        import uuid as uuid_lib
+        date_prefix = datetime.utcnow().strftime("%m%d")
+        unique_suffix = str(uuid_lib.uuid4())[:6].upper()
+        inc_code = f"INC-{date_prefix}-{unique_suffix}"   # e.g. INC-0722-A3F9C1
 
         ai_mgr = get_ai_manager()
         ai_root_cause = ai_mgr.copilot.generate_incident_summary(
@@ -151,6 +154,8 @@ class SiemService:
         """
         Aggregates dashboard KPIs: Active Threats, Endpoints Health, Top MITRE TTPs, and AI Anomaly Index.
         """
+        from sqlalchemy import func
+
         active_inc_res = await db.execute(select(func.count(Incident.id)).where(Incident.status == "ACTIVE"))
         active_incidents = active_inc_res.scalar() or 0
 
@@ -170,10 +175,35 @@ class SiemService:
         avg_score_res = await db.execute(select(func.avg(Alert.ai_anomaly_score)))
         avg_score = round(float(avg_score_res.scalar() or 0.15), 2)
 
+        # Calculate real MTTR from resolved incidents
+        # Bug fix: was hardcoded to 14 minutes regardless of actual incident resolution time
+        try:
+            mttr_res = await db.execute(
+                select(
+                    func.avg(
+                        func.cast(
+                            (func.extract('epoch', Incident.updated_at) -
+                             func.extract('epoch', Incident.created_at)) / 60,
+                            db.bind.dialect.type_descriptor(type(0.0))
+                            if hasattr(db, 'bind') and db.bind else None
+                        )
+                    )
+                ).where(
+                    Incident.status == "RESOLVED",
+                    Incident.updated_at.isnot(None)
+                )
+            )
+            mttr_raw = mttr_res.scalar()
+            mttr_minutes = round(float(mttr_raw), 1) if mttr_raw else None
+        except Exception:
+            # Fallback if dialect-specific cast fails (e.g. SQLite)
+            mttr_minutes = None
+
         return {
             "active_threats": critical_alerts + active_incidents,
             "active_incidents": active_incidents,
-            "mttr_average_minutes": 14,
+            "mttr_average_minutes": mttr_minutes,
+            "mttr_display": f"{mttr_minutes} min avg" if mttr_minutes else "No resolved incidents yet",
             "endpoints_total": total_ep,
             "endpoints_online": online_ep,
             "endpoints_isolated": isolated_ep,

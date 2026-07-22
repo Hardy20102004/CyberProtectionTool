@@ -1,6 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 import redis.asyncio as aioredis
+from datetime import datetime, timezone
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 from app.core.database import get_db, get_redis
 from app.core.zero_trust import get_current_user_token_payload, require_superadmin
@@ -8,18 +11,21 @@ from app.schemas.auth import UserCreate, UserLogin, Token, UserResponse, MfaSetu
 from app.services.auth_service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["Authentication & Identity (Zero Trust)"])
+limiter = Limiter(key_func=get_remote_address)
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit("3/hour")   # Anti-spam: max 3 registrations per IP per hour
 async def register_user(
+    request: Request,
     user_in: UserCreate,
     db: AsyncSession = Depends(get_db),
-    # By default in Zero Trust, user registration is restricted to existing SuperAdmin / SOC Lead
-    # But for demo initialization we allow registration if no SuperAdmin present or if caller is SuperAdmin
 ):
     return await AuthService.register_user(db, user_in)
 
 @router.post("/login", response_model=Token)
+@limiter.limit("5/minute")  # Anti-brute-force: max 5 login attempts per IP per minute
 async def login(
+    request: Request,
     login_data: UserLogin,
     db: AsyncSession = Depends(get_db),
     redis: aioredis.Redis = Depends(get_redis)
@@ -51,8 +57,9 @@ async def logout(
     auth_header = request.headers.get("Authorization")
     if auth_header and auth_header.startswith("Bearer "):
         token = auth_header.split(" ")[1]
-        # Blacklist current JWT access token for its remaining TTL
-        exp = payload.get("exp", 1800)
-        ttl = max(1, int(exp - request.scope["state"].get("timestamp", exp - 1800)))
+        # Correctly compute remaining TTL from UTC epoch timestamps
+        exp_unix = payload.get("exp", 0)
+        now_unix = datetime.now(timezone.utc).timestamp()
+        ttl = max(1, int(exp_unix - now_unix))
         await redis.setex(f"blacklist:token:{token}", ttl, "revoked")
     return {"message": "Zero Trust session terminated successfully."}

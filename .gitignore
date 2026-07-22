@@ -31,8 +31,23 @@ dist-ssr/
 backend.log
 *.pid
 agent_buffer.db
+*.db
+*.sqlite
+*.sqlite3
 *.db-shm
 *.db-wal
+
+# Forensics storage (contains sensitive evidence files)
+forensics_storage/
+/tmp/aegis_forensics_storage/
+
+# PyTorch / ML Model Weights (large binary files — use Git LFS if needed)
+*.pth
+*.pt
+*.joblib
+backend/app/ai_engines/weights/*.pth
+backend/app/ai_engines/weights/*.joblib
+backend/app/ai_engines/weights/*.json
 
 # OS / Editor
 .DS_Store
@@ -41,3 +56,8 @@ agent_buffer.db
 .vscode/
 .idea/
 *.swp
+
+# CI / Test artifacts
+test_aegis_ci.db
+backend/test-results/
+.pytest_cache/

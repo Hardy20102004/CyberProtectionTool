@@ -30,18 +30,25 @@ class ForensicService:
         sha256_hash = hashlib.sha256(content).hexdigest()
         md5_hash = hashlib.md5(content).hexdigest()
 
-        # Run YARA scanning & string extraction
+        # Run YARA scanning & string extraction (always — on all artifact types)
         yara_match, extracted_strings = YaraScanner.scan_content(content)
 
-        # Run PCAP analysis if artifact is PCAP capture or has network indicators
+        # Run PCAP deep packet analysis ONLY on network captures (.pcap / .pcapng)
+        # Memory dumps (.dmp) use YARA only — running PCAP parser on dumps gives garbage
         network_iocs = []
-        if artifact_type == "PCAP_CAPTURE" or file.filename.endswith(".pcap"):
-            network_iocs = PcapAnalyzer.analyze_pcap_bytes(content)
-        else:
+        is_pcap = (
+            artifact_type == "PCAP_CAPTURE" or
+            file.filename.lower().endswith(".pcap") or
+            file.filename.lower().endswith(".pcapng")
+        )
+        if is_pcap:
             network_iocs = PcapAnalyzer.analyze_pcap_bytes(content)
 
-        # In production, save to MinIO bucket. For local storage fallback, save to /tmp/forensics_storage
-        storage_dir = "/tmp/aegis_forensics_storage"
+        # Persistent forensics storage — configurable, survives server restarts
+        # Bug fix: /tmp is wiped on reboot; use settings.FORENSICS_STORAGE_PATH instead
+        storage_dir = os.path.abspath(
+            os.environ.get("FORENSICS_STORAGE_PATH", settings.FORENSICS_STORAGE_PATH)
+        )
         os.makedirs(storage_dir, exist_ok=True)
         file_path = os.path.join(storage_dir, f"{sha256_hash}_{file.filename}")
         with open(file_path, "wb") as f:

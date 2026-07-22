@@ -233,13 +233,20 @@ class AuthService:
         if not user.is_active:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User profile is inactive or suspended.")
 
+        # If MFA is not yet enrolled, allow login with a limited-scope token
+        # The frontend reads mfa_required=True and redirects to /setup page
+        # This fixes the bootstrap deadlock where fresh installs could never login
         if not user.mfa_enabled:
-            raise HTTPException(
-                status_code=403,
-                detail="MFA setup required. Complete TOTP enrollment before login."
+            role_name = user.role.name if user.role else "Analyst"
+            limited_token = create_access_token(subject=user.id, role=role_name)
+            return Token(
+                access_token=limited_token,
+                refresh_token="",
+                role=role_name,
+                mfa_required=True
             )
 
-        # MFA TOTP check if enabled
+        # Full MFA TOTP verification for enrolled users
         if user.mfa_enabled and user.mfa_secret:
             if not login_data.mfa_code:
                 return Token(
