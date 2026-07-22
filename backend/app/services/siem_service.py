@@ -104,12 +104,8 @@ class SiemService:
 
         alert.status = "INVESTIGATING"
 
-        # Generate unique, collision-safe incident code with date prefix for readability
-        # Bug fix: random.randint(1000, 9999) has only 9000 values and no uniqueness check
-        import uuid as uuid_lib
-        date_prefix = datetime.utcnow().strftime("%m%d")
-        unique_suffix = str(uuid_lib.uuid4())[:6].upper()
-        inc_code = f"INC-{date_prefix}-{unique_suffix}"   # e.g. INC-0722-A3F9C1
+        # Generate unique incident code
+        inc_code = f"INC-{str(uuid.uuid4())[:8].upper()}"
 
         ai_mgr = get_ai_manager()
         ai_root_cause = ai_mgr.copilot.generate_incident_summary(

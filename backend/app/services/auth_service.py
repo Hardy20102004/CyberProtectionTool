@@ -238,9 +238,9 @@ class AuthService:
         # This fixes the bootstrap deadlock where fresh installs could never login
         if not user.mfa_enabled:
             role_name = user.role.name if user.role else "Analyst"
-            limited_token = create_access_token(subject=user.id, role=role_name)
+            access_token = create_access_token(subject=user.id, role=role_name)
             return Token(
-                access_token=limited_token,
+                access_token=access_token,
                 refresh_token="",
                 role=role_name,
                 mfa_required=True

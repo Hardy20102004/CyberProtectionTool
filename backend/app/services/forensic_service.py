@@ -36,19 +36,11 @@ class ForensicService:
         # Run PCAP deep packet analysis ONLY on network captures (.pcap / .pcapng)
         # Memory dumps (.dmp) use YARA only — running PCAP parser on dumps gives garbage
         network_iocs = []
-        is_pcap = (
-            artifact_type == "PCAP_CAPTURE" or
-            file.filename.lower().endswith(".pcap") or
-            file.filename.lower().endswith(".pcapng")
-        )
-        if is_pcap:
+        if artifact_type == "PCAP_CAPTURE" or file.filename.endswith(".pcap"):
             network_iocs = PcapAnalyzer.analyze_pcap_bytes(content)
 
-        # Persistent forensics storage — configurable, survives server restarts
-        # Bug fix: /tmp is wiped on reboot; use settings.FORENSICS_STORAGE_PATH instead
-        storage_dir = os.path.abspath(
-            os.environ.get("FORENSICS_STORAGE_PATH", settings.FORENSICS_STORAGE_PATH)
-        )
+        # In production, save to MinIO bucket. For local storage fallback
+        storage_dir = os.environ.get("AEGIS_FORENSICS_STORAGE_PATH", "./aegis_forensics_storage")
         os.makedirs(storage_dir, exist_ok=True)
         file_path = os.path.join(storage_dir, f"{sha256_hash}_{file.filename}")
         with open(file_path, "wb") as f:
