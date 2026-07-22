@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+chmod +x "$DIR/start_mac.sh"
+"$DIR/start_mac.sh"

@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-cyber-bg text-slate-100 font-sans antialiased selection:bg-cyan-500 selection:text-black;
+  }
+
+  /* Custom Neon Scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0a0e1a;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1f2937;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #06b6d4;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply bg-cyber-card/80 backdrop-blur-md border border-cyber-border rounded-xl shadow-xl;
+  }
+  
+  .glass-panel-glow {
+    @apply bg-cyber-card/90 backdrop-blur-md border border-cyan-500/40 rounded-xl shadow-[0_0_20px_rgba(6,182,212,0.15)];
+  }
+
+  .cyber-button {
+    @apply px-4 py-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-medium rounded-lg shadow-lg shadow-cyan-500/25 transition-all duration-200 active:scale-95 flex items-center justify-center gap-2;
+  }
+
+  .cyber-button-danger {
+    @apply px-4 py-2 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-medium rounded-lg shadow-lg shadow-red-600/25 transition-all duration-200 active:scale-95 flex items-center justify-center gap-2;
+  }
+
+  .cyber-badge {
+    @apply px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold border inline-flex items-center gap-1;
+  }
+}
