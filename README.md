@@ -1,4 +1,8 @@
-# AEGIS AI — Enterprise Cyber Defense & Zero Trust SOC Platform v2.0
+# AEGIS AI — Enterprise Zero Trust Cyber Defense Platform
+
+[![AEGIS AI CI](https://github.com/Hardy20102004/CyberProtectionTool/actions/workflows/ci.yml/badge.svg)](https://github.com/Hardy20102004/CyberProtectionTool/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Security Policy](https://img.shields.io/badge/Security-Policy-red.svg)](SECURITY.md)
 
 ![AEGIS AI Platform](https://img.shields.io/badge/Platform-AEGIS%20AI%20v2.0-00d8ff?style=for-the-badge&logo=shield&logoColor=black)
 ![Zero Trust](https://img.shields.io/badge/Architecture-Zero%20Trust%20mTLS-10b981?style=for-the-badge)
