@@ -2,6 +2,9 @@ import numpy as np
 from sklearn.ensemble import IsolationForest
 import math
 import logging
+import os
+import joblib
+from app.core.config import settings
 
 logger = logging.getLogger("aegis.ai.scorer")
 
@@ -160,13 +163,34 @@ class AnomalyScorer:
             xgb_y = np.hstack([np.zeros(len(benign_X)), np.ones(len(attack_X))])
             self.xgb_model.fit(xgb_X, xgb_y)
         self.is_trained = True
+        self.save_weights()
+
+    def save_weights(self):
+        os.makedirs(settings.AI_MODEL_PATH, exist_ok=True)
+        joblib.dump(self.if_model, os.path.join(settings.AI_MODEL_PATH, "if_model.joblib"))
+        if self.xgb_model is not None:
+            joblib.dump(self.xgb_model, os.path.join(settings.AI_MODEL_PATH, "xgb_model.joblib"))
+        logger.info("AnomalyScorer weights saved to disk.")
+
+    def load_weights(self) -> bool:
+        if_path = os.path.join(settings.AI_MODEL_PATH, "if_model.joblib")
+        xgb_path = os.path.join(settings.AI_MODEL_PATH, "xgb_model.joblib")
+        if os.path.exists(if_path):
+            self.if_model = joblib.load(if_path)
+            if self.xgb_model is not None and os.path.exists(xgb_path):
+                self.xgb_model = joblib.load(xgb_path)
+            self.is_trained = True
+            logger.info("AnomalyScorer weights loaded from disk.")
+            return True
+        return False
 
     def score_event(self, event: dict) -> tuple:
         """
         Returns (isolation_forest_anomaly_score [0.0-1.0], xgboost_attack_probability [0.0-1.0], feature_vector).
         """
         if not self.is_trained:
-            self.train_baseline()
+            if not self.load_weights():
+                self.train_baseline()
 
         vec = self._extract_features(event).reshape(1, -1)
         

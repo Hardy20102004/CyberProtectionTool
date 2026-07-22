@@ -3,6 +3,8 @@ import torch.nn as nn
 import torch.optim as optim
 import numpy as np
 import logging
+import os
+from app.core.config import settings
 
 logger = logging.getLogger("aegis.ai.autoencoder")
 
@@ -66,13 +68,30 @@ class ZeroDayAutoencoder:
         self.model.eval()
         self.is_trained = True
         logger.info("PyTorch Zero-Day Autoencoder trained on benign baseline distribution.")
+        self.save_weights()
+
+    def save_weights(self):
+        os.makedirs(settings.AI_MODEL_PATH, exist_ok=True)
+        torch.save(self.model.state_dict(), os.path.join(settings.AI_MODEL_PATH, "autoencoder.pth"))
+        logger.info("ZeroDayAutoencoder weights saved to disk.")
+
+    def load_weights(self) -> bool:
+        model_path = os.path.join(settings.AI_MODEL_PATH, "autoencoder.pth")
+        if os.path.exists(model_path):
+            self.model.load_state_dict(torch.load(model_path))
+            self.model.eval()
+            self.is_trained = True
+            logger.info("ZeroDayAutoencoder weights loaded from disk.")
+            return True
+        return False
 
     def evaluate_vector(self, feature_vector: np.ndarray) -> tuple:
         """
         Returns (mse_loss: float, is_zero_day_anomaly: bool).
         """
         if not self.is_trained:
-            self.train_baseline()
+            if not self.load_weights():
+                self.train_baseline()
 
         # Normalize input vector roughly into [0.0, 1.0] range to match autoencoder scales
         norm_vec = np.clip(feature_vector / np.array([5.0, 5.0, 1000.0, 6.0, 1.0, 65535.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 25.0], dtype=np.float32), 0.0, 1.0)

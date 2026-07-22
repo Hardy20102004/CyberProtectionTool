@@ -1,5 +1,16 @@
 from typing import Dict, Any, List
+import logging
 
+logger = logging.getLogger("aegis.utils.mitre")
+
+LIVE_MITRE_AVAILABLE = False
+try:
+    from attackcti import attack_client
+    lift = attack_client()
+    LIVE_MITRE_AVAILABLE = True
+    logger.info("attackcti successfully loaded. Live MITRE data enabled.")
+except Exception as e:
+    logger.warning(f"attackcti not available or failed to load: {e}. Using fallback offline MITRE matrix.")
 MITRE_MATRIX = [
     {
         "tactic": "Credential Access",
@@ -53,6 +64,21 @@ class MitreMapper:
 
     @staticmethod
     def lookup_technique(technique_id: str) -> Dict[str, Any]:
+        if LIVE_MITRE_AVAILABLE:
+            try:
+                techs = lift.get_object_by_attack_id('technique', technique_id.upper())
+                if techs and len(techs) > 0:
+                    tech = techs[0]
+                    return {
+                        "id": technique_id.upper(),
+                        "name": tech.get("name", "Unknown (Live Intel)"),
+                        "tactic": "Dynamic Live Intel",
+                        "tactic_id": "Live",
+                        "severity": "High"
+                    }
+            except Exception as e:
+                logger.warning(f"Live MITRE fetch failed for {technique_id}: {e}")
+
         for tactic in MITRE_MATRIX:
             for tech in tactic["techniques"]:
                 if tech["id"].upper() == technique_id.upper():

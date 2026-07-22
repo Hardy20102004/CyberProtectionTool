@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     AI_ANOMALY_THRESHOLD: float = 0.80
     AI_CRITICAL_THRESHOLD: float = 0.92
     AI_MODEL_PATH: str = "/app/app/ai_engines/weights"
+    GEMINI_API_KEY: Optional[str] = None
 
     ZERO_TRUST_ENFORCE_MTLS: bool = True
     AGENT_AUTH_TOKEN: str

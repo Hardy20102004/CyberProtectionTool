@@ -20,8 +20,10 @@ class AiManager:
     def initialize_models(self):
         if not self._initialized:
             logger.info("Initializing baseline AI threat engines (Isolation Forest, XGBoost, PyTorch Autoencoder)...")
-            self.anomaly_scorer.train_baseline()
-            self.autoencoder.train_baseline()
+            if not self.anomaly_scorer.load_weights():
+                self.anomaly_scorer.train_baseline()
+            if not self.autoencoder.load_weights():
+                self.autoencoder.train_baseline()
             self._initialized = True
             logger.info("All AI Threat Inference Engines ready for zero-day and TTP scoring.")
 

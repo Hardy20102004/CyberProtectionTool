@@ -35,6 +35,10 @@ agent_buffer.db
 *.db-wal
 *.db
 
+# AI Models
+backend/app/ai_engines/weights/*
+!backend/app/ai_engines/weights/.gitkeep
+
 # OS / Editor
 .DS_Store
 .DS_Store?

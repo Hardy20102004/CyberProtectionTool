@@ -1,7 +1,21 @@
 import logging
 from typing import Dict, Any, List, Optional, Tuple, Union
+from app.core.config import settings
 
 logger = logging.getLogger("aegis.ai.copilot")
+
+gemini_available = False
+try:
+    import google.generativeai as genai
+    if settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "replace-with-your-google-gemini-api-key":
+        genai.configure(api_key=settings.GEMINI_API_KEY)
+        gemini_model = genai.GenerativeModel('gemini-1.5-flash')
+        gemini_available = True
+        logger.info("Gemini API successfully configured for Tier 3 Copilot.")
+    else:
+        logger.info("GEMINI_API_KEY not set. Using offline AI logic.")
+except Exception as e:
+    logger.warning(f"Failed to initialize Gemini API: {e}. Using offline AI logic.")
 
 class AiCopilot:
     """
@@ -113,6 +127,18 @@ class AiCopilot:
         Interactive natural language query engine for SOC analysts.
         Intelligently analyzes prompt keywords, MITRE mappings, telemetry context, and security intent.
         """
+        if gemini_available:
+            try:
+                system_prompt = "You are AEGIS AI Enterprise Threat Copilot (Tier 3), a cybersecurity expert. Provide concise, professional, and actionable advice for a SOC analyst."
+                if context:
+                    system_prompt += f"\nContext: {context}"
+                
+                full_prompt = f"{system_prompt}\n\nAnalyst Query: {prompt}"
+                response = gemini_model.generate_content(full_prompt)
+                return response.text
+            except Exception as e:
+                logger.error(f"Gemini API generation failed: {e}. Falling back to local offline logic.")
+
         prompt_clean = prompt.strip()
         prompt_lower = prompt_clean.lower()
         
