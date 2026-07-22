@@ -33,6 +33,7 @@ backend.log
 agent_buffer.db
 *.db-shm
 *.db-wal
+*.db
 
 # OS / Editor
 .DS_Store

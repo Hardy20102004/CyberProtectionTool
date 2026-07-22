@@ -234,9 +234,13 @@ class AuthService:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User profile is inactive or suspended.")
 
         if not user.mfa_enabled:
-            raise HTTPException(
-                status_code=403,
-                detail="MFA setup required. Complete TOTP enrollment before login."
+            role_name = user.role.name if user.role else "Analyst"
+            access_token = create_access_token(subject=user.id, role=role_name)
+            return Token(
+                access_token=access_token,
+                refresh_token="",
+                role=role_name,
+                mfa_required=True
             )
 
         # MFA TOTP check if enabled

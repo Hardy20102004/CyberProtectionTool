@@ -37,11 +37,9 @@ class ForensicService:
         network_iocs = []
         if artifact_type == "PCAP_CAPTURE" or file.filename.endswith(".pcap"):
             network_iocs = PcapAnalyzer.analyze_pcap_bytes(content)
-        else:
-            network_iocs = PcapAnalyzer.analyze_pcap_bytes(content)
 
-        # In production, save to MinIO bucket. For local storage fallback, save to /tmp/forensics_storage
-        storage_dir = "/tmp/aegis_forensics_storage"
+        # In production, save to MinIO bucket. For local storage fallback
+        storage_dir = os.environ.get("AEGIS_FORENSICS_STORAGE_PATH", "./aegis_forensics_storage")
         os.makedirs(storage_dir, exist_ok=True)
         file_path = os.path.join(storage_dir, f"{sha256_hash}_{file.filename}")
         with open(file_path, "wb") as f:

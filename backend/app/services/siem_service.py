@@ -104,9 +104,8 @@ class SiemService:
 
         alert.status = "INVESTIGATING"
 
-        # Generate unique incident code INC-XXXX
-        import random
-        inc_code = f"INC-{random.randint(1000, 9999)}"
+        # Generate unique incident code
+        inc_code = f"INC-{str(uuid.uuid4())[:8].upper()}"
 
         ai_mgr = get_ai_manager()
         ai_root_cause = ai_mgr.copilot.generate_incident_summary(
